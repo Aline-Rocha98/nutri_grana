@@ -29,10 +29,12 @@ const estiloAcabamento = computed(() => ({
 <template>
     <div class="relative overflow-hidden rounded-2xl border p-5 shadow-lg" :style="estiloAcabamento">
         <div class="flex items-start justify-between gap-3">
-            <div class="flex items-center gap-3">
+            <div class="flex min-w-0 flex-1 items-center gap-3">
                 <slot name="topo-esquerda" />
             </div>
-            <slot name="topo-direita" />
+            <div class="shrink-0">
+                <slot name="topo-direita" />
+            </div>
         </div>
 
         <div class="mt-5 flex items-end justify-between gap-3">

@@ -7,7 +7,7 @@ import BotaoAdicionarInline from '@/Components/Ui/BotaoAdicionarInline.vue';
 import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CardAdicionarPlaceholder from '@/Components/Ui/CardAdicionarPlaceholder.vue';
 import CardMetaFinanceira from '@/Components/Ui/CardMetaFinanceira.vue';
-import GrupoSegmentado from '@/Components/Ui/GrupoSegmentado.vue';
+import MenuAcoes from '@/Components/Ui/MenuAcoes.vue';
 import NavegadorPeriodo from '@/Components/Ui/NavegadorPeriodo.vue';
 import CardCotacaoServico from '@/Components/Orcamento/CardCotacaoServico.vue';
 import FormularioModal from '@/Pages/Orcamento/FormularioModal.vue';
@@ -132,15 +132,41 @@ function contarCotacoesDoGrupo(grupo) {
 }
 
 const opcoesFiltroCotacao = computed(() => [
-    { valor: null, rotulo: 'Todas', contador: props.orcamentosServico.length },
-    { valor: GRUPO_COTACAO_EM_ANALISE, rotulo: 'Em análise', contador: contarCotacoesDoGrupo(GRUPO_COTACAO_EM_ANALISE) },
-    { valor: GRUPO_COTACAO_APROVADA, rotulo: 'Aprovadas', contador: contarCotacoesDoGrupo(GRUPO_COTACAO_APROVADA) },
-    { valor: GRUPO_COTACAO_ENCERRADA, rotulo: 'Encerradas', contador: contarCotacoesDoGrupo(GRUPO_COTACAO_ENCERRADA) },
+    {
+        id: 'todas',
+        valor: null,
+        rotulo: `Todas (${props.orcamentosServico.length})`,
+        ativo: filtroCotacao.value === null,
+    },
+    {
+        id: GRUPO_COTACAO_EM_ANALISE,
+        valor: GRUPO_COTACAO_EM_ANALISE,
+        rotulo: `Em análise (${contarCotacoesDoGrupo(GRUPO_COTACAO_EM_ANALISE)})`,
+        ativo: filtroCotacao.value === GRUPO_COTACAO_EM_ANALISE,
+    },
+    {
+        id: GRUPO_COTACAO_APROVADA,
+        valor: GRUPO_COTACAO_APROVADA,
+        rotulo: `Aprovadas (${contarCotacoesDoGrupo(GRUPO_COTACAO_APROVADA)})`,
+        ativo: filtroCotacao.value === GRUPO_COTACAO_APROVADA,
+    },
+    {
+        id: GRUPO_COTACAO_ENCERRADA,
+        valor: GRUPO_COTACAO_ENCERRADA,
+        rotulo: `Encerradas (${contarCotacoesDoGrupo(GRUPO_COTACAO_ENCERRADA)})`,
+        ativo: filtroCotacao.value === GRUPO_COTACAO_ENCERRADA,
+    },
 ]);
 
 const cotacoesFiltradas = computed(() => (filtroCotacao.value
     ? props.orcamentosServico.filter((cotacao) => grupoDoStatusCotacao(cotacao.status) === filtroCotacao.value)
     : props.orcamentosServico));
+
+const filtroCotacaoAtivo = computed(() => filtroCotacao.value !== null);
+
+function aplicarFiltroCotacao(opcao) {
+    filtroCotacao.value = opcao.valor ?? null;
+}
 
 function montarPropriedadesDoCardOrcamento(orcamento) {
     const situacao = situacaoDoOrcamento(orcamento);
@@ -346,22 +372,24 @@ const mensagemExclusao = computed(() => {
                     : `Acompanhe quanto já usou de cada limite em ${rotuloPeriodo.toLowerCase()}.`"
             >
                 <template #acoes>
-                    <BotaoAdicionarInline
-                        :rotulo="ehPorServico ? 'Nova cotação' : 'Novo orçamento'"
-                        @click="abrirCriar"
-                    />
+                    <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                        <BotaoAdicionarInline
+                            :rotulo="ehPorServico ? 'Nova cotação' : 'Novo orçamento'"
+                            @click="abrirCriar"
+                        />
+                        <MenuAcoes
+                            v-if="ehPorServico && orcamentosServico.length"
+                            icone="tune"
+                            rotulo="Filtrar cotações"
+                            :opcoes="opcoesFiltroCotacao"
+                            :destacado="filtroCotacaoAtivo"
+                            @selecionar="aplicarFiltroCotacao"
+                        />
+                    </div>
                 </template>
             </CabecalhoSecao>
 
             <template v-if="ehPorServico">
-                <div v-if="orcamentosServico.length" class="border-b border-ng-line pb-4">
-                    <GrupoSegmentado
-                        v-model="filtroCotacao"
-                        :opcoes="opcoesFiltroCotacao"
-                        rotulo="Filtrar cotações por status"
-                    />
-                </div>
-
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <CardCotacaoServico
                         v-for="cotacao in cotacoesFiltradas"
@@ -386,6 +414,7 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardAdicionarPlaceholder
+                        v-if="orcamentosServico.length === 0"
                         class="min-h-[18rem]"
                         titulo="Nova cotação"
                         descricao="Simule o impacto antes de assumir o compromisso"
@@ -424,6 +453,7 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardAdicionarPlaceholder
+                        v-if="orcamentos.length === 0"
                         class="min-h-[18rem]"
                         titulo="Novo orçamento"
                         descricao="Defina um limite mensal para uma categoria"

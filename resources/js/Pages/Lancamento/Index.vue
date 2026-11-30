@@ -8,16 +8,19 @@ import BotaoIcone from '@/Components/Ui/BotaoIcone.vue';
 import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CampoBusca from '@/Components/Ui/CampoBusca.vue';
 import CardIndicador from '@/Components/Ui/CardIndicador.vue';
+import CardResumoFinanceiroMes from '@/Components/Ui/CardResumoFinanceiroMes.vue';
 import AvisoInformativo from '@/Components/Formulario/AvisoInformativo.vue';
 import GrupoSegmentado from '@/Components/Ui/GrupoSegmentado.vue';
 import ListaLancamentos from '@/Components/Ui/ListaLancamentos.vue';
+import MenuAcoes from '@/Components/Ui/MenuAcoes.vue';
 import NavegadorPeriodo from '@/Components/Ui/NavegadorPeriodo.vue';
 import Paginacao from '@/Components/Ui/Paginacao.vue';
+import PainelInferior from '@/Components/Ui/PainelInferior.vue';
 import FormularioLancamentoModal from '@/Components/Lancamento/FormularioLancamentoModal.vue';
 import ConfirmarReceitaModal from '@/Pages/Lancamento/ConfirmarReceitaModal.vue';
 import { varianteSituacaoLancamento } from '@/Helpers/badge';
 import { formatarNumeroParaMoeda } from '@/Helpers/mascaraMoeda';
-import { navegarMes, nomeDoMes } from '@/Helpers/periodo';
+import { formatarDataDiaMes, navegarMes, nomeDoMes } from '@/Helpers/periodo';
 import { estiloDaVariante } from '@/Helpers/varianteCor';
 
 const ATRASO_BUSCA_EM_MS = 400;
@@ -30,6 +33,12 @@ const ICONE_PADRAO_POR_TIPO = {
 
 const OPCOES_STATUS = [
     { valor: null, rotulo: 'Todos os status' },
+    { valor: 'efetivados', rotulo: 'Efetivados' },
+    { valor: 'pendentes', rotulo: 'Pendentes' },
+];
+
+const OPCOES_STATUS_MOBILE = [
+    { valor: null, rotulo: 'Todos' },
     { valor: 'efetivados', rotulo: 'Efetivados' },
     { valor: 'pendentes', rotulo: 'Pendentes' },
 ];
@@ -59,6 +68,10 @@ const modalExclusaoAberto = ref(false);
 const lancamentoParaExcluir = ref(null);
 const excluindo = ref(false);
 const termoBusca = ref(props.filtros.busca ?? '');
+const buscaAberta = ref(Boolean(props.filtros.busca));
+const painelFiltrosAberto = ref(false);
+const filtroTipoRascunho = ref(props.filtros.tipo ?? null);
+const filtroStatusRascunho = ref(props.filtros.status ?? null);
 let temporizadorBusca = null;
 
 const rotuloPeriodo = computed(() => `${nomeDoMes(props.mes)} ${props.ano}`);
@@ -100,6 +113,52 @@ const opcoesTipo = computed(() => [
 
 const saldoPositivo = computed(() => Number(props.totais.saldo ?? 0) >= 0);
 
+const possuiFiltrosAvancados = computed(() => Boolean(props.filtros.tipo || props.filtros.status));
+
+const quantidadeResultadosFiltro = computed(() => {
+    if (filtroTipoRascunho.value === 'receita') {
+        return props.contadoresPorTipo.receitas ?? 0;
+    }
+
+    if (filtroTipoRascunho.value === 'despesa') {
+        return props.contadoresPorTipo.despesas ?? 0;
+    }
+
+    return props.contadoresPorTipo.todos ?? 0;
+});
+
+const rotuloBotaoFiltro = computed(() => {
+    const quantidade = quantidadeResultadosFiltro.value;
+    return quantidade === 1 ? 'Ver 1 lançamento' : `Ver ${quantidade} lançamentos`;
+});
+
+function alternarBuscaMobile() {
+    buscaAberta.value = !buscaAberta.value;
+
+    if (!buscaAberta.value && termoBusca.value) {
+        termoBusca.value = '';
+        aplicarFiltros({ busca: null });
+    }
+}
+
+function abrirPainelFiltros() {
+    filtroTipoRascunho.value = props.filtros.tipo ?? null;
+    filtroStatusRascunho.value = props.filtros.status ?? null;
+    painelFiltrosAberto.value = true;
+}
+
+function fecharPainelFiltros() {
+    painelFiltrosAberto.value = false;
+}
+
+function aplicarFiltrosDoPainel() {
+    aplicarFiltros({
+        tipo: filtroTipoRascunho.value,
+        status: filtroStatusRascunho.value,
+    });
+    fecharPainelFiltros();
+}
+
 const lancamentosExibidos = computed(() =>
     lista.value.map((lancamento) => {
         const iconePadrao = ICONE_PADRAO_POR_TIPO[lancamento.tipo] ?? ICONE_PADRAO_POR_TIPO.despesa;
@@ -110,21 +169,21 @@ const lancamentosExibidos = computed(() =>
             original: lancamento,
             descricao: lancamento.descricao,
             subtitulo: [
-                lancamento.data_vencimento_formatada,
+                formatarDataDiaMes(lancamento.data_vencimento_formatada || lancamento.data_vencimento),
                 lancamento.categoria_nome,
                 ehCompartilhado ? lancamento.nome_espaco : null,
                 lancamento.conta_bancaria_nome ?? lancamento.cartao_credito_nome,
             ].filter(Boolean).join(' · '),
             subtituloMono: true,
             valor: lancamento.valor,
-            legendaValor: lancamento.esta_efetivado ? 'Efetivado' : 'Previsto',
             icone: lancamento.categoria_icone ?? iconePadrao.icone,
             cor: lancamento.categoria_cor ?? estiloDaVariante(iconePadrao.variante).hex,
             ...montarEtiquetaDoLancamento(lancamento),
-            badgeTexto: lancamento.situacao_rotulo ?? '',
+            badgeTexto: lancamento.situacao_rotulo
+                || (lancamento.esta_efetivado ? 'Efetivado' : 'Previsto'),
             badgeVariante: varianteSituacaoLancamento(lancamento.situacao),
             badgeIcone: lancamento.esta_efetivado ? 'check_circle' : 'schedule',
-            badgeNaDescricao: true,
+            badgeNaDescricao: false,
             positivo: lancamento.tipo === 'receita',
             negativo: lancamento.tipo === 'despesa',
         };
@@ -239,6 +298,54 @@ function rotuloAlternarSituacao(lancamento) {
     return lancamento.situacao === 'pago' ? 'Marcar como pendente' : 'Marcar como pago';
 }
 
+function opcoesAcoesLancamento(lancamento) {
+    if (ehLancamentoCompartilhado(lancamento)) {
+        if (!lancamento.url_espaco) {
+            return [];
+        }
+
+        return [{ id: 'abrir-espaco', rotulo: 'Abrir espaço', icone: 'open_in_new' }];
+    }
+
+    const opcoes = [];
+
+    if (podeAlternarSituacao(lancamento)) {
+        opcoes.push({
+            id: 'alternar-situacao',
+            rotulo: rotuloAlternarSituacao(lancamento),
+            icone: lancamento.situacao === 'pago' ? 'undo' : 'check_circle',
+        });
+    }
+
+    opcoes.push(
+        { id: 'editar', rotulo: 'Editar', icone: 'edit' },
+        { id: 'excluir', rotulo: 'Excluir', icone: 'delete', perigo: true },
+    );
+
+    return opcoes;
+}
+
+function executarAcaoLancamento(opcao, lancamento) {
+    if (opcao.id === 'abrir-espaco') {
+        abrirEspacoDoLancamento(lancamento);
+        return;
+    }
+
+    if (opcao.id === 'alternar-situacao') {
+        alternarSituacaoLancamento(lancamento);
+        return;
+    }
+
+    if (opcao.id === 'editar') {
+        abrirEditar(lancamento);
+        return;
+    }
+
+    if (opcao.id === 'excluir') {
+        pedirExclusao(lancamento);
+    }
+}
+
 function alternarSituacaoLancamento(lancamento) {
     if (lancamento.eh_renda) {
         abrirEditar(lancamento);
@@ -306,7 +413,19 @@ const mensagemListaVazia = computed(() => (possuiFiltrosAtivos.value
                 </template>
             </CabecalhoSecao>
 
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <CardResumoFinanceiroMes
+                class="lg:hidden"
+                :saldo="Number(totais.saldo ?? 0)"
+                :receitas="Number(totais.receitas ?? 0)"
+                :despesas="Number(totais.despesas ?? 0)"
+                :quantidade-receitas="Number(totais.quantidade_receitas ?? 0)"
+                :quantidade-despesas="Number(totais.quantidade_despesas ?? 0)"
+                :percentual-poupado="Number(totais.percentual_poupado ?? 0)"
+                :destinado-mes="Number(totais.destinado_mes ?? 0)"
+                url-plano="/rendas/planos-financeiros"
+            />
+
+            <div class="hidden gap-4 lg:grid lg:grid-cols-3">
                 <CardIndicador
                     rotulo="Receitas do Mês"
                     sinal="+"
@@ -336,14 +455,63 @@ const mensagemListaVazia = computed(() => (possuiFiltrosAtivos.value
 
             <AvisoInformativo
                 v-if="Number(totais.destinado_mes ?? 0) > 0"
+                class="hidden lg:flex"
                 variante="sky"
                 rotulo="Separado no mês (guardado pelo plano financeiro das rendas):"
                 :valor="`R$ ${formatarNumeroParaMoeda(totais.destinado_mes)}`"
             />
 
+            <div class="space-y-3 lg:hidden">
+                <div class="flex items-center gap-2">
+                    <div class="min-w-0 flex-1">
+                        <NavegadorPeriodo
+                            class="!w-full"
+                            :rotulo="rotuloPeriodo"
+                            rotulo-anterior="Mês anterior"
+                            rotulo-proximo="Próximo mês"
+                            @anterior="abrirMesAdjacente(-1)"
+                            @proximo="abrirMesAdjacente(1)"
+                        />
+                    </div>
+                    <button
+                        type="button"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition"
+                        :class="buscaAberta
+                            ? 'border-ng-brand text-ng-brand'
+                            : 'border-ng-line-strong text-ng-ink-muted hover:border-ng-brand hover:text-ng-brand'"
+                        :aria-label="buscaAberta ? 'Fechar busca' : 'Abrir busca'"
+                        :aria-expanded="buscaAberta"
+                        @click="alternarBuscaMobile"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">search</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition"
+                        :class="possuiFiltrosAvancados || painelFiltrosAberto
+                            ? 'border-ng-brand text-ng-brand'
+                            : 'border-ng-line-strong text-ng-ink-muted hover:border-ng-brand hover:text-ng-brand'"
+                        aria-label="Filtrar lançamentos"
+                        :aria-expanded="painelFiltrosAberto"
+                        @click="abrirPainelFiltros"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">tune</span>
+                    </button>
+                </div>
+
+                <CampoBusca
+                    v-if="buscaAberta"
+                    v-model="termoBusca"
+                    class="w-full [&_input]:border-ng-brand"
+                    placeholder="Buscar descrição, banco ou categoria..."
+                    exibir-limpar
+                    autofocus
+                />
+            </div>
+
             <section class="ng-card overflow-hidden rounded-2xl">
-                <div class="space-y-4 border-b border-ng-line p-4 sm:p-5">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="hidden space-y-4 border-b border-ng-line p-4 sm:p-5 lg:block">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
                         <NavegadorPeriodo
                             :rotulo="rotuloPeriodo"
                             rotulo-anterior="Mês anterior"
@@ -362,10 +530,11 @@ const mensagemListaVazia = computed(() => (possuiFiltrosAtivos.value
                     <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
                         <CampoBusca
                             v-model="termoBusca"
-                            class="flex-1"
+                            class="w-full flex-1"
                             placeholder="Buscar por descrição, banco ou categoria..."
                         />
                         <GrupoSegmentado
+                            class="w-full lg:w-auto"
                             :model-value="filtros.status"
                             :opcoes="OPCOES_STATUS"
                             rotulo="Filtrar por status"
@@ -377,24 +546,32 @@ const mensagemListaVazia = computed(() => (possuiFiltrosAtivos.value
 
                 <ListaLancamentos :itens="lancamentosExibidos" :mensagem-vazia="mensagemListaVazia" sem-moldura>
                     <template #acoes="{ item }">
-                        <template v-if="ehLancamentoCompartilhado(item.original)">
-                            <BotaoIcone
-                                v-if="item.original.url_espaco"
-                                icone="open_in_new"
-                                rotulo="Abrir espaço"
-                                @click="abrirEspacoDoLancamento(item.original)"
-                            />
-                        </template>
-                        <template v-else>
-                            <BotaoIcone
-                                v-if="podeAlternarSituacao(item.original)"
-                                :icone="item.original.situacao === 'pago' ? 'undo' : 'check_circle'"
-                                :rotulo="rotuloAlternarSituacao(item.original)"
-                                @click="alternarSituacaoLancamento(item.original)"
-                            />
-                            <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEditar(item.original)" />
-                            <BotaoIcone icone="delete" rotulo="Excluir" variante="perigo" @click="pedirExclusao(item.original)" />
-                        </template>
+                        <div class="hidden items-center lg:flex">
+                            <template v-if="ehLancamentoCompartilhado(item.original)">
+                                <BotaoIcone
+                                    v-if="item.original.url_espaco"
+                                    icone="open_in_new"
+                                    rotulo="Abrir espaço"
+                                    @click="abrirEspacoDoLancamento(item.original)"
+                                />
+                            </template>
+                            <template v-else>
+                                <BotaoIcone
+                                    v-if="podeAlternarSituacao(item.original)"
+                                    :icone="item.original.situacao === 'pago' ? 'undo' : 'check_circle'"
+                                    :rotulo="rotuloAlternarSituacao(item.original)"
+                                    @click="alternarSituacaoLancamento(item.original)"
+                                />
+                                <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEditar(item.original)" />
+                                <BotaoIcone icone="delete" rotulo="Excluir" variante="perigo" @click="pedirExclusao(item.original)" />
+                            </template>
+                        </div>
+                        <MenuAcoes
+                            v-if="opcoesAcoesLancamento(item.original).length"
+                            class="lg:hidden"
+                            :opcoes="opcoesAcoesLancamento(item.original)"
+                            @selecionar="executarAcaoLancamento($event, item.original)"
+                        />
                     </template>
                 </ListaLancamentos>
 
@@ -403,6 +580,44 @@ const mensagemListaVazia = computed(() => (possuiFiltrosAtivos.value
                 </div>
             </section>
         </div>
+
+        <PainelInferior
+            :aberto="painelFiltrosAberto"
+            titulo="Filtrar Lançamentos"
+            @fechar="fecharPainelFiltros"
+        >
+            <div class="space-y-5">
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-ng-ink-muted">Tipo de movimentação</p>
+                    <GrupoSegmentado
+                        v-model="filtroTipoRascunho"
+                        :opcoes="opcoesTipo"
+                        rotulo="Tipo de movimentação"
+                        expandido
+                    />
+                </div>
+
+                <div class="space-y-2">
+                    <p class="text-xs font-medium text-ng-ink-muted">Status</p>
+                    <GrupoSegmentado
+                        v-model="filtroStatusRascunho"
+                        :opcoes="OPCOES_STATUS_MOBILE"
+                        rotulo="Status"
+                        expandido
+                    />
+                </div>
+            </div>
+
+            <template #rodape>
+                <button
+                    type="button"
+                    class="ng-btn-primary w-full rounded-full py-3 text-sm normal-case tracking-normal"
+                    @click="aplicarFiltrosDoPainel"
+                >
+                    {{ rotuloBotaoFiltro }}
+                </button>
+            </template>
+        </PainelInferior>
 
         <FormularioLancamentoModal
             :aberto="modalAberto"

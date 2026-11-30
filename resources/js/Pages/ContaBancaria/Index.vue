@@ -7,6 +7,7 @@ import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CardAdicionarPlaceholder from '@/Components/Ui/CardAdicionarPlaceholder.vue';
 import ListaInformacoes from '@/Components/Ui/ListaInformacoes.vue';
 import ListaLancamentos from '@/Components/Ui/ListaLancamentos.vue';
+import SecaoRecolhivel from '@/Components/Ui/SecaoRecolhivel.vue';
 import CardSaldoGuardado from '@/Components/ContaBancaria/CardSaldoGuardado.vue';
 import ContaBancariaResumo from '@/Components/ContaBancaria/ContaBancariaResumo.vue';
 import ContaBancariaVisual from '@/Components/ContaBancaria/ContaBancariaVisual.vue';
@@ -48,6 +49,8 @@ const modalExclusaoAberto = ref(false);
 const contaParaExcluir = ref(null);
 const excluindo = ref(false);
 const idContaEmFoco = ref(null);
+const secaoStatusAberta = ref(false);
+const secaoLancamentosAberta = ref(false);
 const exibirTodasContas = ref(false);
 const arquivadasVisiveis = ref(false);
 
@@ -313,7 +316,6 @@ const mensagemExclusao = computed(() => {
             <section class="space-y-4">
                 <CabecalhoSecao
                     titulo="Minhas Contas Bancárias"
-                    :subtitulo="`Saldo geral das contas ativas: R$ ${saldoGeralFormatado}`"
                 >
                     <template #acoes>
                         <button
@@ -353,6 +355,15 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardAdicionarPlaceholder
+                        v-if="contasAtivas.length === 0"
+                        titulo="Nova Conta"
+                        descricao="Adicione o saldo inicial e o tipo"
+                        icone="account_balance"
+                        @click="abrirCriar"
+                    />
+                    <CardAdicionarPlaceholder
+                        v-else
+                        class="hidden lg:flex"
                         titulo="Nova Conta"
                         descricao="Adicione o saldo inicial e o tipo"
                         icone="account_balance"
@@ -387,6 +398,7 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardSaldoGuardado
+                        v-if="Number(contaEmFoco.saldo_guardado_numero ?? 0) > 0"
                         :saldo-guardado="contaEmFoco.saldo_guardado"
                         :saldo-guardado-numero="contaEmFoco.saldo_guardado_numero"
                         :saldo-disponivel="contaEmFoco.saldo_disponivel"
@@ -394,17 +406,52 @@ const mensagemExclusao = computed(() => {
                         @acao="abrirAlocacoes"
                     />
 
-                    <div class="ng-card p-5">
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoStatusAberta"
+                        class="lg:hidden"
+                        titulo="Status da conta"
+                        icone="info"
+                    >
+                        <ListaInformacoes :itens="itensInformacoesConta" />
+                    </SecaoRecolhivel>
+
+                    <div class="ng-card hidden p-5 lg:block">
                         <ListaInformacoes :itens="itensInformacoesConta" />
                     </div>
                 </div>
 
                 <div class="space-y-4 lg:col-span-2">
-                    <CabecalhoSecao
+                    <div class="hidden space-y-4 lg:block">
+                        <CabecalhoSecao
+                            :titulo="tituloMovimentacoes"
+                            subtitulo="Receitas e despesas mais recentes vinculadas à conta."
+                        >
+                            <template #acoes>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-ng-line-strong bg-ng-card-muted px-3 py-1.5 text-xs font-medium text-ng-ink-secondary transition hover:border-ng-brand hover:text-ng-ink"
+                                    @click="alternarExibicaoTodasContas"
+                                >
+                                    {{ exibirTodasContas ? 'Somente conta em foco' : 'Todas as contas' }}
+                                </button>
+                            </template>
+                        </CabecalhoSecao>
+
+                        <ListaLancamentos
+                            :itens="movimentacoesExibidas"
+                            mensagem-vazia="Nenhuma movimentação recente para exibir."
+                        />
+                    </div>
+
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoLancamentosAberta"
+                        class="lg:hidden"
                         :titulo="tituloMovimentacoes"
-                        subtitulo="Receitas e despesas mais recentes vinculadas à conta."
+                        descricao="Receitas e despesas mais recentes vinculadas à conta."
+                        icone="receipt_long"
+                        :contador="movimentacoesExibidas.length"
                     >
-                        <template #acoes>
+                        <div class="mb-3 flex justify-end">
                             <button
                                 type="button"
                                 class="rounded-lg border border-ng-line-strong bg-ng-card-muted px-3 py-1.5 text-xs font-medium text-ng-ink-secondary transition hover:border-ng-brand hover:text-ng-ink"
@@ -412,23 +459,24 @@ const mensagemExclusao = computed(() => {
                             >
                                 {{ exibirTodasContas ? 'Somente conta em foco' : 'Todas as contas' }}
                             </button>
-                        </template>
-                    </CabecalhoSecao>
+                        </div>
+                        <ListaLancamentos
+                            :itens="movimentacoesExibidas"
+                            mensagem-vazia="Nenhuma movimentação recente para exibir."
+                        />
+                    </SecaoRecolhivel>
 
-                    <ListaLancamentos
-                        :itens="movimentacoesExibidas"
-                        mensagem-vazia="Nenhuma movimentação recente para exibir."
-                    />
+                    <template v-if="movimentacoesSaldoGuardadoExibidas.length">
+                        <CabecalhoSecao
+                            :titulo="`Saldo guardado (${contaEmFoco.nome})`"
+                            subtitulo="Valores separados pelo plano financeiro, transferências entre alocações e resgates."
+                        />
 
-                    <CabecalhoSecao
-                        :titulo="`Saldo guardado (${contaEmFoco.nome})`"
-                        subtitulo="Valores separados pelo plano financeiro, transferências entre alocações e resgates."
-                    />
-
-                    <ListaLancamentos
-                        :itens="movimentacoesSaldoGuardadoExibidas"
-                        mensagem-vazia="Nenhum valor guardado nesta conta ainda. Aplique um plano financeiro nas suas rendas."
-                    />
+                        <ListaLancamentos
+                            :itens="movimentacoesSaldoGuardadoExibidas"
+                            mensagem-vazia="Nenhum valor guardado nesta conta ainda. Aplique um plano financeiro nas suas rendas."
+                        />
+                    </template>
                 </div>
             </section>
 

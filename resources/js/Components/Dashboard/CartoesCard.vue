@@ -26,6 +26,7 @@ const cartoes = computed(() => props.dados?.itens ?? []);
         titulo="Cartões de Crédito"
         subtitulo="Limites e faturas do ciclo atual"
         icone="credit_card"
+        recolhivel
         :carregando="carregando"
         :vazio="!cartoes.length"
         mensagem-vazio="Nenhum cartão ativo cadastrado."

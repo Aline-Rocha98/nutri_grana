@@ -275,6 +275,14 @@
         background-color: var(--ng-ink-subtle);
     }
 
+    .ng-scroll-oculto {
+        scrollbar-width: none;
+    }
+
+    .ng-scroll-oculto::-webkit-scrollbar {
+        display: none;
+    }
+
     .ng-btn-primary {
         @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest text-white transition disabled:opacity-60;
         background-color: var(--ng-brand);
@@ -601,19 +609,40 @@
 }
 
 .barra-lateral {
-    width: 5rem;
-}
-
-.barra-lateral--expandida {
     width: 16rem;
+    transform: translateX(-100%);
 }
 
-.barra-lateral--recolhida .barra-lateral__item {
-    justify-content: center;
+.barra-lateral--mobile-aberta {
+    transform: translateX(0);
 }
 
-.barra-lateral--recolhida .barra-lateral__cabecalho-perfil {
-    justify-content: center;
+.barra-lateral--mobile-fechada {
+    transform: translateX(-100%);
+}
+
+@media (min-width: 1024px) {
+    .barra-lateral {
+        width: 5rem;
+        transform: none;
+    }
+
+    .barra-lateral--expandida {
+        width: 16rem;
+    }
+
+    .barra-lateral--mobile-aberta,
+    .barra-lateral--mobile-fechada {
+        transform: none;
+    }
+
+    .barra-lateral--recolhida .barra-lateral__item {
+        justify-content: center;
+    }
+
+    .barra-lateral--recolhida .barra-lateral__cabecalho-perfil {
+        justify-content: center;
+    }
 }
 
 .barra-lateral__submenu {

@@ -7,6 +7,7 @@ import BarraDistribuicaoSegmentada from '@/Components/Ui/BarraDistribuicaoSegmen
 import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CardAdicionarPlaceholder from '@/Components/Ui/CardAdicionarPlaceholder.vue';
 import ListaInformacoes from '@/Components/Ui/ListaInformacoes.vue';
+import SecaoRecolhivel from '@/Components/Ui/SecaoRecolhivel.vue';
 import FluxoCapacidadeFinanceira from '@/Components/Renda/FluxoCapacidadeFinanceira.vue';
 import RendaResumo from '@/Components/Renda/RendaResumo.vue';
 import LinhaItemPlanoFinanceiro from '@/Components/PlanoFinanceiro/LinhaItemPlanoFinanceiro.vue';
@@ -52,6 +53,8 @@ const modalExclusaoAberto = ref(false);
 const rendaParaExcluir = ref(null);
 const excluindo = ref(false);
 const idRendaEmFoco = ref(null);
+const secaoStatusAberta = ref(false);
+const secaoPlanoAberta = ref(false);
 
 watch(
     () => pagina.props.errors,
@@ -251,6 +254,15 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardAdicionarPlaceholder
+                        v-if="rendas.length === 0"
+                        titulo="Nova Renda"
+                        descricao="Salário, freelance ou outra receita"
+                        icone="payments"
+                        @click="abrirCriar"
+                    />
+                    <CardAdicionarPlaceholder
+                        v-else
+                        class="hidden lg:flex"
                         titulo="Nova Renda"
                         descricao="Salário, freelance ou outra receita"
                         icone="payments"
@@ -273,17 +285,71 @@ const mensagemExclusao = computed(() => {
                         </template>
                     </CabecalhoSecao>
 
-                    <div class="ng-card p-5">
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoStatusAberta"
+                        class="lg:hidden"
+                        titulo="Informações da renda"
+                        icone="info"
+                    >
+                        <ListaInformacoes :itens="itensInformacoesRenda" />
+                    </SecaoRecolhivel>
+
+                    <div class="ng-card hidden p-5 lg:block">
                         <ListaInformacoes :itens="itensInformacoesRenda" />
                     </div>
                 </div>
 
                 <div class="space-y-4 lg:col-span-2">
-                    <CabecalhoSecao
+                    <div class="hidden space-y-4 lg:block">
+                        <CabecalhoSecao
+                            :titulo="tituloPlanoAplicado"
+                            subtitulo="Os itens marcados como guardados são separados quando o recebimento desta renda é confirmado."
+                        >
+                            <template #acoes>
+                                <Link
+                                    :href="urlPlanosFinanceiros"
+                                    class="inline-flex items-center gap-1 text-xs font-semibold text-ng-brand transition hover:text-ng-brand-hover"
+                                >
+                                    <span class="material-symbols-outlined text-[16px]">tune</span>
+                                    Gerenciar planos
+                                </Link>
+                            </template>
+                        </CabecalhoSecao>
+
+                        <div class="ng-card overflow-hidden rounded-2xl">
+                            <template v-if="itensPlanoDaRendaEmFoco.length">
+                                <div class="px-4 pb-1 pt-4">
+                                    <BarraDistribuicaoSegmentada :segmentos="segmentosPlanoDaRendaEmFoco" />
+                                </div>
+                                <div class="divide-y divide-ng-line">
+                                    <LinhaItemPlanoFinanceiro
+                                        v-for="item in itensPlanoDaRendaEmFoco"
+                                        :key="item.id"
+                                        :nome="item.nome"
+                                        :regra="item.regra_formatada"
+                                        :valor-calculado="item.valor_calculado"
+                                        :separar-do-saldo="item.separar_do_saldo"
+                                        :conta-destino="item.conta_bancaria_destino_nome ?? ''"
+                                        :objetivo="item.objetivo_descricao ?? ''"
+                                        :cor="item.cor_hexadecimal"
+                                    />
+                                </div>
+                            </template>
+                            <p v-else class="px-5 py-8 text-center text-sm text-ng-ink-muted">
+                                Nenhum plano financeiro nesta renda. Use <strong>Editar Dados</strong> para escolher como distribuí-la.
+                            </p>
+                        </div>
+                    </div>
+
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoPlanoAberta"
+                        class="lg:hidden"
                         :titulo="tituloPlanoAplicado"
-                        subtitulo="Os itens marcados como guardados são separados quando o recebimento desta renda é confirmado."
+                        descricao="Os itens marcados como guardados são separados quando o recebimento desta renda é confirmado."
+                        icone="tune"
+                        :contador="itensPlanoDaRendaEmFoco.length"
                     >
-                        <template #acoes>
+                        <div class="mb-3 flex justify-end">
                             <Link
                                 :href="urlPlanosFinanceiros"
                                 class="inline-flex items-center gap-1 text-xs font-semibold text-ng-brand transition hover:text-ng-brand-hover"
@@ -291,32 +357,31 @@ const mensagemExclusao = computed(() => {
                                 <span class="material-symbols-outlined text-[16px]">tune</span>
                                 Gerenciar planos
                             </Link>
-                        </template>
-                    </CabecalhoSecao>
-
-                    <div class="ng-card overflow-hidden rounded-2xl">
-                        <template v-if="itensPlanoDaRendaEmFoco.length">
-                            <div class="px-4 pb-1 pt-4">
-                                <BarraDistribuicaoSegmentada :segmentos="segmentosPlanoDaRendaEmFoco" />
-                            </div>
-                            <div class="divide-y divide-ng-line">
-                                <LinhaItemPlanoFinanceiro
-                                    v-for="item in itensPlanoDaRendaEmFoco"
-                                    :key="item.id"
-                                    :nome="item.nome"
-                                    :regra="item.regra_formatada"
-                                    :valor-calculado="item.valor_calculado"
-                                    :separar-do-saldo="item.separar_do_saldo"
-                                    :conta-destino="item.conta_bancaria_destino_nome ?? ''"
-                                    :objetivo="item.objetivo_descricao ?? ''"
-                                    :cor="item.cor_hexadecimal"
-                                />
-                            </div>
-                        </template>
-                        <p v-else class="px-5 py-8 text-center text-sm text-ng-ink-muted">
-                            Nenhum plano financeiro nesta renda. Use <strong>Editar Dados</strong> para escolher como distribuí-la.
-                        </p>
-                    </div>
+                        </div>
+                        <div class="overflow-hidden rounded-2xl border border-ng-line bg-ng-card">
+                            <template v-if="itensPlanoDaRendaEmFoco.length">
+                                <div class="px-4 pb-1 pt-4">
+                                    <BarraDistribuicaoSegmentada :segmentos="segmentosPlanoDaRendaEmFoco" />
+                                </div>
+                                <div class="divide-y divide-ng-line">
+                                    <LinhaItemPlanoFinanceiro
+                                        v-for="item in itensPlanoDaRendaEmFoco"
+                                        :key="item.id"
+                                        :nome="item.nome"
+                                        :regra="item.regra_formatada"
+                                        :valor-calculado="item.valor_calculado"
+                                        :separar-do-saldo="item.separar_do_saldo"
+                                        :conta-destino="item.conta_bancaria_destino_nome ?? ''"
+                                        :objetivo="item.objetivo_descricao ?? ''"
+                                        :cor="item.cor_hexadecimal"
+                                    />
+                                </div>
+                            </template>
+                            <p v-else class="px-5 py-8 text-center text-sm text-ng-ink-muted">
+                                Nenhum plano financeiro nesta renda. Use <strong>Editar Dados</strong> para escolher como distribuí-la.
+                            </p>
+                        </div>
+                    </SecaoRecolhivel>
                 </div>
             </section>
 

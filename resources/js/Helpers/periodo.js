@@ -13,6 +13,26 @@ export function formatarDataIsoParaBrasileira(dataIso) {
     return ano && mes && dia ? `${dia}/${mes}/${ano}` : '';
 }
 
+export function formatarDataDiaMes(data) {
+    const texto = String(data ?? '').trim();
+
+    if (!texto) {
+        return '';
+    }
+
+    const formatoBrasileiro = texto.match(/^(\d{2})\/(\d{2})(?:\/\d{2,4})?$/);
+    if (formatoBrasileiro) {
+        return `${formatoBrasileiro[1]}/${formatoBrasileiro[2]}`;
+    }
+
+    const formatoIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (formatoIso) {
+        return `${formatoIso[3]}/${formatoIso[2]}`;
+    }
+
+    return texto;
+}
+
 const NOMES_ABREVIADOS_DOS_MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MILISSEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
 

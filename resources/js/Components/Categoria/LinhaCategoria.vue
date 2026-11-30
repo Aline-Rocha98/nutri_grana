@@ -1,5 +1,4 @@
 <script setup>
-import BadgeStatus from '@/Components/Ui/BadgeStatus.vue';
 import IconeCategoria from '@/Components/Ui/IconeCategoria.vue';
 
 defineProps({
@@ -18,10 +17,6 @@ defineProps({
     descricao: {
         type: String,
         default: '',
-    },
-    padrao: {
-        type: Boolean,
-        default: false,
     },
     subcategoria: {
         type: Boolean,
@@ -53,12 +48,9 @@ defineProps({
         <IconeCategoria :icone="icone" :cor="cor" :tamanho="subcategoria ? 'sm' : 'md'" />
 
         <div class="min-w-0 flex-1">
-            <div class="flex min-w-0 items-center gap-2">
-                <p class="truncate text-ng-ink" :class="subcategoria ? 'text-xs font-semibold' : 'text-sm font-semibold'">
-                    {{ nome }}
-                </p>
-                <BadgeStatus v-if="padrao" texto="Padrão" variante="brand" compacto />
-            </div>
+            <p class="truncate text-ng-ink" :class="subcategoria ? 'text-xs font-semibold' : 'text-sm font-semibold'">
+                {{ nome }}
+            </p>
             <p v-if="descricao" class="truncate text-ng-ink-muted" :class="subcategoria ? 'text-[11px]' : 'text-xs'">
                 {{ descricao }}
             </p>

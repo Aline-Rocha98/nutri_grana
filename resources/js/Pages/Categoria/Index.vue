@@ -5,14 +5,13 @@ import AutenticadoLayout from '@/Layouts/AutenticadoLayout.vue';
 import ModalNotificacao from '@/Components/ModalNotificacao.vue';
 import GrupoCategoria from '@/Components/Categoria/GrupoCategoria.vue';
 import LinhaCategoria from '@/Components/Categoria/LinhaCategoria.vue';
-import BotaoAcaoCompacto from '@/Components/Ui/BotaoAcaoCompacto.vue';
 import BotaoAdicionarInline from '@/Components/Ui/BotaoAdicionarInline.vue';
 import BotaoIcone from '@/Components/Ui/BotaoIcone.vue';
 import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CampoBusca from '@/Components/Ui/CampoBusca.vue';
 import CardPainel from '@/Components/Ui/CardPainel.vue';
 import GrupoSegmentado from '@/Components/Ui/GrupoSegmentado.vue';
-import LinkAcaoPainel from '@/Components/Ui/LinkAcaoPainel.vue';
+import MenuAcoes from '@/Components/Ui/MenuAcoes.vue';
 import SecaoRecolhivel from '@/Components/Ui/SecaoRecolhivel.vue';
 import FormularioModal from '@/Pages/Categoria/FormularioModal.vue';
 import { normalizarTextoParaBusca } from '@/Helpers/texto';
@@ -70,18 +69,11 @@ function subcategoriasAtivasDe(categoria) {
     return (categoria.subcategorias ?? []).filter((subcategoria) => !estaArquivada(subcategoria));
 }
 
-function contarCategoriasAtivasDoTipo(tipo) {
-    return props.categorias
-        .filter((categoria) => categoria.tipo === tipo && !estaArquivada(categoria))
-        .reduce((total, categoria) => total + 1 + subcategoriasAtivasDe(categoria).length, 0);
-}
-
 const opcoesFiltroTipo = computed(() => [TIPO_CATEGORIA_ENTRADA, TIPO_CATEGORIA_SAIDA].map((tipo) => ({
     valor: tipo,
     rotulo: rotuloTipoCategoria(tipo, { plural: true }),
     icone: iconeTipoCategoria(tipo),
     variante: tipo === TIPO_CATEGORIA_SAIDA ? 'red' : 'brand',
-    contador: contarCategoriasAtivasDoTipo(tipo),
 })));
 
 const termoBuscaNormalizado = computed(() => normalizarTextoParaBusca(termoBusca.value));
@@ -153,13 +145,6 @@ const mensagemListaVazia = computed(() => (buscaAtiva.value
     ? 'Nenhuma categoria encontrada para esta busca.'
     : 'Nenhuma categoria cadastrada. Clique em Adicionar categoria para começar.'));
 
-const gruposComSubcategorias = computed(() =>
-    gruposCategoriasAtivas.value.filter((grupo) => grupo.subcategorias.length > 0),
-);
-
-const todasCategoriasExpandidas = computed(() => gruposComSubcategorias.value.length > 0
-    && gruposComSubcategorias.value.every((grupo) => idsCategoriasExpandidas.value.has(grupo.categoria.id)));
-
 watch(termoBuscaNormalizado, () => {
     idsCategoriasExpandidas.value = new Set(
         gruposCategoriasAtivas.value
@@ -182,12 +167,6 @@ function definirExpansaoCategoria(idCategoria, expandida) {
     }
 
     idsCategoriasExpandidas.value = idsAtualizados;
-}
-
-function alternarExpansaoDeTodasCategorias() {
-    idsCategoriasExpandidas.value = todasCategoriasExpandidas.value
-        ? new Set()
-        : new Set(gruposComSubcategorias.value.map((grupo) => grupo.categoria.id));
 }
 
 const categoriasPaisParaModal = computed(() =>
@@ -233,6 +212,70 @@ function rotuloArquivamento(categoria) {
 
 function iconeArquivamento(categoria) {
     return estaArquivada(categoria) ? 'unarchive' : 'archive';
+}
+
+function opcaoExcluirCategoria(categoria) {
+    return {
+        id: 'excluir',
+        rotulo: 'Excluir',
+        icone: 'delete',
+        perigo: true,
+        desabilitado: !categoria.pode_excluir,
+        dica: categoria.pode_excluir ? 'Excluir' : MENSAGEM_EXCLUSAO_BLOQUEADA,
+    };
+}
+
+function opcoesAcoesCategoria(categoria) {
+    return [
+        { id: 'subcategoria', rotulo: 'Subcategoria', icone: 'add' },
+        { id: 'editar', rotulo: 'Editar', icone: 'edit' },
+        {
+            id: 'arquivar',
+            rotulo: rotuloArquivamento(categoria),
+            icone: iconeArquivamento(categoria),
+        },
+        opcaoExcluirCategoria(categoria),
+    ];
+}
+
+function opcoesAcoesSubcategoria(subcategoria) {
+    return [
+        { id: 'editar', rotulo: 'Editar', icone: 'edit' },
+        {
+            id: 'arquivar',
+            rotulo: rotuloArquivamento(subcategoria),
+            icone: iconeArquivamento(subcategoria),
+        },
+        opcaoExcluirCategoria(subcategoria),
+    ];
+}
+
+function opcoesAcoesCategoriaArquivada(categoria) {
+    return [
+        { id: 'editar', rotulo: 'Editar', icone: 'edit' },
+        { id: 'desarquivar', rotulo: 'Desarquivar', icone: 'unarchive' },
+    ];
+}
+
+function executarAcaoCategoria(opcao, categoria, pai = null) {
+    if (opcao.id === 'subcategoria') {
+        abrirCadastroSubcategoria(categoria);
+        return;
+    }
+
+    if (opcao.id === 'editar') {
+        abrirEdicaoCategoria(categoria, pai);
+        return;
+    }
+
+    if (opcao.id === 'arquivar' || opcao.id === 'desarquivar') {
+        alternarArquivamentoCategoria(categoria);
+        return;
+    }
+
+    if (opcao.id === 'excluir') {
+        pedirExclusaoCategoria(categoria);
+    }
 }
 
 function pedirExclusaoCategoria(categoria) {
@@ -301,12 +344,13 @@ const mensagemExclusao = computed(() => {
                 </template>
             </CabecalhoSecao>
 
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <GrupoSegmentado
                     v-model="filtroTipo"
+                    class="w-full lg:max-w-md"
                     :opcoes="opcoesFiltroTipo"
                     rotulo="Filtrar categorias por tipo"
-                    contador-em-badge
+                    expandido
                 />
                 <CampoBusca
                     v-model="termoBusca"
@@ -322,15 +366,6 @@ const mensagemExclusao = computed(() => {
                 :vazio="gruposCategoriasAtivas.length === 0"
                 :mensagem-vazio="mensagemListaVazia"
             >
-                <template #acoes>
-                    <LinkAcaoPainel
-                        v-if="subcategoriasRecolhiveis && gruposComSubcategorias.length"
-                        :rotulo="todasCategoriasExpandidas ? 'Recolher todas' : 'Expandir todas'"
-                        :icone-esquerda="todasCategoriasExpandidas ? 'unfold_less' : 'unfold_more'"
-                        @click="alternarExpansaoDeTodasCategorias"
-                    />
-                </template>
-
                 <div class="-mx-5 -mb-5 divide-y divide-ng-line border-t border-ng-line">
                     <GrupoCategoria
                         v-for="grupo in gruposCategoriasAtivas"
@@ -342,40 +377,53 @@ const mensagemExclusao = computed(() => {
                         @update:expandido="definirExpansaoCategoria(grupo.categoria.id, $event)"
                     >
                         <template #acoes-categoria="{ categoria }">
-                            <BotaoAcaoCompacto
-                                class="mr-1"
-                                icone="add"
-                                rotulo="Subcategoria"
-                                @click="abrirCadastroSubcategoria(categoria)"
-                            />
-                            <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(categoria)" />
-                            <BotaoIcone
-                                :icone="iconeArquivamento(categoria)"
-                                :rotulo="rotuloArquivamento(categoria)"
-                                @click="alternarArquivamentoCategoria(categoria)"
-                            />
-                            <BotaoIcone
-                                icone="delete"
-                                :rotulo="categoria.pode_excluir ? 'Excluir' : MENSAGEM_EXCLUSAO_BLOQUEADA"
-                                variante="perigo"
-                                :desabilitado="!categoria.pode_excluir"
-                                @click="pedirExclusaoCategoria(categoria)"
+                            <div class="hidden items-center lg:flex">
+                                <BotaoIcone
+                                    icone="add"
+                                    rotulo="Subcategoria"
+                                    @click="abrirCadastroSubcategoria(categoria)"
+                                />
+                                <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(categoria)" />
+                                <BotaoIcone
+                                    :icone="iconeArquivamento(categoria)"
+                                    :rotulo="rotuloArquivamento(categoria)"
+                                    @click="alternarArquivamentoCategoria(categoria)"
+                                />
+                                <BotaoIcone
+                                    icone="delete"
+                                    :rotulo="categoria.pode_excluir ? 'Excluir' : MENSAGEM_EXCLUSAO_BLOQUEADA"
+                                    variante="perigo"
+                                    :desabilitado="!categoria.pode_excluir"
+                                    @click="pedirExclusaoCategoria(categoria)"
+                                />
+                            </div>
+                            <MenuAcoes
+                                class="lg:hidden"
+                                :opcoes="opcoesAcoesCategoria(categoria)"
+                                @selecionar="executarAcaoCategoria($event, categoria)"
                             />
                         </template>
 
                         <template #acoes-subcategoria="{ subcategoria, pai }">
-                            <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(subcategoria, pai)" />
-                            <BotaoIcone
-                                :icone="iconeArquivamento(subcategoria)"
-                                :rotulo="rotuloArquivamento(subcategoria)"
-                                @click="alternarArquivamentoCategoria(subcategoria)"
-                            />
-                            <BotaoIcone
-                                icone="delete"
-                                :rotulo="subcategoria.pode_excluir ? 'Excluir' : MENSAGEM_EXCLUSAO_BLOQUEADA"
-                                variante="perigo"
-                                :desabilitado="!subcategoria.pode_excluir"
-                                @click="pedirExclusaoCategoria(subcategoria)"
+                            <div class="hidden items-center lg:flex">
+                                <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(subcategoria, pai)" />
+                                <BotaoIcone
+                                    :icone="iconeArquivamento(subcategoria)"
+                                    :rotulo="rotuloArquivamento(subcategoria)"
+                                    @click="alternarArquivamentoCategoria(subcategoria)"
+                                />
+                                <BotaoIcone
+                                    icone="delete"
+                                    :rotulo="subcategoria.pode_excluir ? 'Excluir' : MENSAGEM_EXCLUSAO_BLOQUEADA"
+                                    variante="perigo"
+                                    :desabilitado="!subcategoria.pode_excluir"
+                                    @click="pedirExclusaoCategoria(subcategoria)"
+                                />
+                            </div>
+                            <MenuAcoes
+                                class="lg:hidden"
+                                :opcoes="opcoesAcoesSubcategoria(subcategoria)"
+                                @selecionar="executarAcaoCategoria($event, subcategoria, pai)"
                             />
                         </template>
                     </GrupoCategoria>
@@ -399,11 +447,18 @@ const mensagemExclusao = computed(() => {
                         arquivada
                     >
                         <template #acoes-categoria="{ categoria }">
-                            <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(categoria)" />
-                            <BotaoIcone
-                                icone="unarchive"
-                                rotulo="Desarquivar"
-                                @click="alternarArquivamentoCategoria(categoria)"
+                            <div class="hidden items-center lg:flex">
+                                <BotaoIcone icone="edit" rotulo="Editar" @click="abrirEdicaoCategoria(categoria)" />
+                                <BotaoIcone
+                                    icone="unarchive"
+                                    rotulo="Desarquivar"
+                                    @click="alternarArquivamentoCategoria(categoria)"
+                                />
+                            </div>
+                            <MenuAcoes
+                                class="lg:hidden"
+                                :opcoes="opcoesAcoesCategoriaArquivada(categoria)"
+                                @selecionar="executarAcaoCategoria($event, categoria)"
                             />
                         </template>
                     </GrupoCategoria>
@@ -419,15 +474,22 @@ const mensagemExclusao = computed(() => {
                         arquivada
                     >
                         <template #acoes>
-                            <BotaoIcone
-                                icone="edit"
-                                rotulo="Editar"
-                                @click="abrirEdicaoCategoria(item.subcategoria, item.pai)"
-                            />
-                            <BotaoIcone
-                                icone="unarchive"
-                                rotulo="Desarquivar"
-                                @click="alternarArquivamentoCategoria(item.subcategoria)"
+                            <div class="hidden items-center lg:flex">
+                                <BotaoIcone
+                                    icone="edit"
+                                    rotulo="Editar"
+                                    @click="abrirEdicaoCategoria(item.subcategoria, item.pai)"
+                                />
+                                <BotaoIcone
+                                    icone="unarchive"
+                                    rotulo="Desarquivar"
+                                    @click="alternarArquivamentoCategoria(item.subcategoria)"
+                                />
+                            </div>
+                            <MenuAcoes
+                                class="lg:hidden"
+                                :opcoes="opcoesAcoesCategoriaArquivada(item.subcategoria)"
+                                @selecionar="executarAcaoCategoria($event, item.subcategoria, item.pai)"
                             />
                         </template>
                     </LinhaCategoria>
