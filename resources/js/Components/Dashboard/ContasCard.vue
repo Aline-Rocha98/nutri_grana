@@ -26,6 +26,7 @@ const contas = computed(() => props.dados?.itens ?? []);
         titulo="Minhas Contas"
         subtitulo="Saldos disponíveis em tempo real"
         icone="account_balance"
+        recolhivel
         :carregando="carregando"
         :vazio="!contas.length"
         mensagem-vazio="Nenhuma conta marcada para o resumo."

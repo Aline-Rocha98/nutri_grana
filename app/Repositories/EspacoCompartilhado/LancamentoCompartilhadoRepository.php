@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class LancamentoCompartilhadoRepository
 {
-    public function listarLancamentosDoMes(int $idEspaco, int $ano, int $mes, ?string $status = null): Collection
+    public function listarLancamentosDoMes(int $idEspaco, int $ano, int $mes, array $filtros = []): Collection
     {
         return $this->consultarLancamentosDoMes($idEspaco, $ano, $mes)
             ->with([
@@ -21,9 +21,22 @@ class LancamentoCompartilhadoRepository
                 'categoria.pai:id_categoria,nome,icone,cor',
             ])
             ->when(
-                $status,
+                $filtros['status'] ?? null,
                 fn (Builder $consulta, string $statusFiltrado) => $consulta->where('status', $statusFiltrado),
                 fn (Builder $consulta) => $consulta->where('status', '!=', StatusLancamentoCompartilhado::Cancelado)
+            )
+            ->when(
+                $filtros['busca'] ?? null,
+                function (Builder $consulta, string $busca) {
+                    $termo = '%'.addcslashes($busca, '\\%_').'%';
+
+                    return $consulta->where(function (Builder $filtro) use ($termo): void {
+                        $filtro
+                            ->where('descricao', 'like', $termo)
+                            ->orWhereHas('categoria', fn (Builder $categoria) => $categoria->where('nome', 'like', $termo))
+                            ->orWhereHas('responsavel', fn (Builder $responsavel) => $responsavel->where('nome', 'like', $termo));
+                    });
+                }
             )
             ->orderBy('data_vencimento')
             ->orderBy('id_lancamento_compartilhado')

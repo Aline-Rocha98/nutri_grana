@@ -7,6 +7,7 @@ import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CardAdicionarPlaceholder from '@/Components/Ui/CardAdicionarPlaceholder.vue';
 import ListaInformacoes from '@/Components/Ui/ListaInformacoes.vue';
 import ListaLancamentos from '@/Components/Ui/ListaLancamentos.vue';
+import SecaoRecolhivel from '@/Components/Ui/SecaoRecolhivel.vue';
 import CartaoCreditoResumo from '@/Components/CartaoCredito/CartaoCreditoResumo.vue';
 import CartaoCreditoVisual from '@/Components/CartaoCredito/CartaoCreditoVisual.vue';
 import FormularioModal from '@/Pages/CartaoCredito/FormularioModal.vue';
@@ -46,6 +47,8 @@ const excluindo = ref(false);
 const idCartaoEmFoco = ref(null);
 const exibirTodosCartoes = ref(false);
 const arquivadosVisiveis = ref(false);
+const secaoStatusAberta = ref(false);
+const secaoLancamentosAberta = ref(false);
 
 watch(
     () => pagina.props.errors,
@@ -280,6 +283,14 @@ const mensagemExclusao = computed(() => {
                     />
 
                     <CardAdicionarPlaceholder
+                        v-if="cartoesAtivos.length === 0"
+                        titulo="Novo Cartão"
+                        descricao="Adicione limites e datas"
+                        @click="abrirCriar"
+                    />
+                    <CardAdicionarPlaceholder
+                        v-else
+                        class="hidden lg:flex"
                         titulo="Novo Cartão"
                         descricao="Adicione limites e datas"
                         @click="abrirCriar"
@@ -312,17 +323,59 @@ const mensagemExclusao = computed(() => {
                         :cor-acabamento="cartaoEmFoco.acabamento_cor"
                     />
 
-                    <div class="ng-card p-5">
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoStatusAberta"
+                        class="lg:hidden"
+                        titulo="Status do cartão"
+                        icone="info"
+                    >
+                        <ListaInformacoes :itens="itensInformacoesConta" />
+                    </SecaoRecolhivel>
+
+                    <div class="ng-card hidden p-5 lg:block">
                         <ListaInformacoes :itens="itensInformacoesConta" />
                     </div>
                 </div>
 
                 <div class="space-y-4 lg:col-span-2">
-                    <CabecalhoSecao
+                    <div class="hidden space-y-4 lg:block">
+                        <CabecalhoSecao
+                            :titulo="tituloLancamentos"
+                            subtitulo="Histórico de compras e débitos na fatura atual."
+                        >
+                            <template #acoes>
+                                <a
+                                    v-if="!exibirTodosCartoes"
+                                    :href="cartaoEmFoco.url_faturas"
+                                    class="rounded-lg px-3 py-1.5 text-xs font-medium text-ng-ink-muted transition hover:text-ng-ink"
+                                >
+                                    Ver faturas
+                                </a>
+                                <button
+                                    type="button"
+                                    class="rounded-lg border border-ng-line-strong bg-ng-card-muted px-3 py-1.5 text-xs font-medium text-ng-ink-secondary transition hover:border-ng-brand hover:text-ng-ink"
+                                    @click="alternarExibicaoTodosCartoes"
+                                >
+                                    {{ exibirTodosCartoes ? 'Somente cartão em foco' : 'Todos os cartões' }}
+                                </button>
+                            </template>
+                        </CabecalhoSecao>
+
+                        <ListaLancamentos
+                            :itens="lancamentosExibidos"
+                            mensagem-vazia="Nenhum lançamento em aberto para exibir."
+                        />
+                    </div>
+
+                    <SecaoRecolhivel
+                        v-model:aberto="secaoLancamentosAberta"
+                        class="lg:hidden"
                         :titulo="tituloLancamentos"
-                        subtitulo="Histórico de compras e débitos na fatura atual."
+                        descricao="Histórico de compras e débitos na fatura atual."
+                        icone="receipt_long"
+                        :contador="lancamentosExibidos.length"
                     >
-                        <template #acoes>
+                        <div class="mb-3 flex flex-wrap justify-end gap-2">
                             <a
                                 v-if="!exibirTodosCartoes"
                                 :href="cartaoEmFoco.url_faturas"
@@ -337,13 +390,12 @@ const mensagemExclusao = computed(() => {
                             >
                                 {{ exibirTodosCartoes ? 'Somente cartão em foco' : 'Todos os cartões' }}
                             </button>
-                        </template>
-                    </CabecalhoSecao>
-
-                    <ListaLancamentos
-                        :itens="lancamentosExibidos"
-                        mensagem-vazia="Nenhum lançamento em aberto para exibir."
-                    />
+                        </div>
+                        <ListaLancamentos
+                            :itens="lancamentosExibidos"
+                            mensagem-vazia="Nenhum lançamento em aberto para exibir."
+                        />
+                    </SecaoRecolhivel>
                 </div>
             </section>
 

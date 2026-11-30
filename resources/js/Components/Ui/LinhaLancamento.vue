@@ -88,12 +88,19 @@ const classeCorDoValor = computed(() => {
 </script>
 
 <template>
-    <div class="flex items-center gap-3 px-4 py-3.5">
-        <IconeCategoria :icone="icone" :cor="cor" tamanho="sm" />
+    <div class="flex items-start gap-3 px-4 py-3.5">
+        <IconeCategoria class="mt-0.5" :icone="icone" :cor="cor" tamanho="sm" />
 
         <div class="min-w-0 flex-1">
-            <div class="mb-[5px] flex min-w-0 items-center gap-2">
-                <p class="truncate text-sm font-semibold text-ng-ink">{{ descricao }}</p>
+            <p class="truncate text-sm font-semibold text-ng-ink">{{ descricao }}</p>
+            <p
+                v-if="subtitulo"
+                class="mt-0.5 truncate text-xs text-ng-ink-muted"
+                :class="subtituloMono ? 'font-mono text-[11px]' : ''"
+            >
+                {{ subtitulo }}
+            </p>
+            <div v-if="etiqueta || (badgeTexto && badgeNaDescricao)" class="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <BadgeStatus
                     v-if="badgeTexto && badgeNaDescricao"
                     :texto="badgeTexto"
@@ -109,31 +116,26 @@ const classeCorDoValor = computed(() => {
                     {{ etiqueta }}
                 </span>
             </div>
-            <p
-                v-if="subtitulo"
-                class="truncate text-xs text-ng-ink-muted"
-                :class="subtituloMono ? 'font-mono text-[11px]' : ''"
-            >
-                {{ subtitulo }}
-            </p>
         </div>
 
-        <div class="flex shrink-0 flex-col items-end gap-1">
-            <p class="font-mono text-sm font-semibold tabular-nums" :class="classeCorDoValor">
-                {{ sinalDoValor }} {{ prefixoMoeda }} {{ valor }}
-            </p>
-            <BadgeStatus
-                v-if="badgeTexto && !badgeNaDescricao"
-                :texto="badgeTexto"
-                :variante="badgeVariante"
-                :icone="badgeIcone"
-                compacto
-            />
-            <p v-if="legendaValor" class="text-[10px] text-ng-ink-subtle">{{ legendaValor }}</p>
-        </div>
+        <div class="flex shrink-0 items-start gap-1">
+            <div class="flex flex-col items-end gap-1">
+                <p class="whitespace-nowrap font-mono text-sm font-semibold tabular-nums" :class="classeCorDoValor">
+                    {{ sinalDoValor }} {{ prefixoMoeda }} {{ valor }}
+                </p>
+                <BadgeStatus
+                    v-if="badgeTexto && !badgeNaDescricao"
+                    :texto="badgeTexto"
+                    :variante="badgeVariante"
+                    :icone="badgeIcone"
+                    compacto
+                />
+                <p v-if="legendaValor" class="text-[10px] text-ng-ink-subtle">{{ legendaValor }}</p>
+            </div>
 
-        <div v-if="$slots.acoes" class="flex shrink-0 items-center">
-            <slot name="acoes" />
+            <div v-if="$slots.acoes" class="flex shrink-0 items-center pt-0.5">
+                <slot name="acoes" />
+            </div>
         </div>
     </div>
 </template>

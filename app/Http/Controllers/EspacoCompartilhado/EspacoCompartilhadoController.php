@@ -85,12 +85,15 @@ class EspacoCompartilhadoController extends Controller
         }
 
         $idUsuario = (int) Auth::id();
-        $statusFiltrado = $this->obterStatusFiltrado($request);
+        $filtros = [
+            'status' => $this->obterStatusFiltrado($request),
+            'busca' => $this->obterBuscaFiltrada($request),
+        ];
         $membros = $this->membroEspacoService->listarMembrosAtivosDoEspaco($espacoCompartilhado);
         $usuarioEhAdministrador = $membros->contains(
             fn ($membro) => (int) $membro->id_usuario === $idUsuario && $membro->ehAdministrador()
         );
-        $lancamentos = $this->lancamentoCompartilhadoService->listarLancamentosDoMes($espacoCompartilhado, $ano, $mes, $statusFiltrado);
+        $lancamentos = $this->lancamentoCompartilhadoService->listarLancamentosDoMes($espacoCompartilhado, $ano, $mes, $filtros);
         $resumo = $this->resumoFinanceiroService->montarResumoDoMes($espacoCompartilhado, $membros, $idUsuario, $ano, $mes);
         $convitesPendentes = $usuarioEhAdministrador
             ? ConviteEspacoResource::collection($this->conviteService->listarConvitesPendentesDoEspaco($espacoCompartilhado))->resolve()
@@ -100,7 +103,7 @@ class EspacoCompartilhadoController extends Controller
             'espaco' => (new EspacoCompartilhadoResource($espacoCompartilhado))->resolve(),
             'ano' => $ano,
             'mes' => $mes,
-            'filtros' => ['status' => $statusFiltrado],
+            'filtros' => $filtros,
             'lancamentos' => LancamentoCompartilhadoResource::colecaoComPermissoesDoUsuario($lancamentos, $idUsuario, $usuarioEhAdministrador),
             'resumo' => $resumo,
             'membros' => MembroEspacoResource::collection($membros)->resolve(),
@@ -204,6 +207,17 @@ class EspacoCompartilhadoController extends Controller
         ];
 
         return in_array($status, $statusPermitidos, true) ? $status : null;
+    }
+
+    private function obterBuscaFiltrada(Request $request): ?string
+    {
+        $busca = trim((string) $request->query('busca', ''));
+
+        if ($busca === '' || mb_strlen($busca) > 100) {
+            return null;
+        }
+
+        return $busca;
     }
 
     private function montarDadosDoLancamentoPessoal(int $idUsuario): array

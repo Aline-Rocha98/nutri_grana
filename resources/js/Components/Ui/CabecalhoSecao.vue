@@ -40,7 +40,7 @@ const classeIcone = computed(() => estiloDaVariante(props.varianteIcone).icone);
                 <p v-if="subtitulo" class="mt-0.5 text-xs text-ng-ink-muted">{{ subtitulo }}</p>
             </div>
         </div>
-        <div v-if="$slots.acoes" class="flex shrink-0 items-center gap-2">
+        <div v-if="$slots.acoes" class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
             <slot name="acoes" />
         </div>
     </div>

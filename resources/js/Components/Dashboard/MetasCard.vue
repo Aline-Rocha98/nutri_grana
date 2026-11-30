@@ -32,6 +32,7 @@ function metaEstaConcluida(meta) {
         titulo="Metas & Objetivos em Foco"
         subtitulo="Acompanhe seu progresso e faça aportes rápidos"
         icone="track_changes"
+        recolhivel
         :carregando="carregando"
         :vazio="!metas.length"
         mensagem-vazio="Nenhum objetivo marcado para o dashboard."

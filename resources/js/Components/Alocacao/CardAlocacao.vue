@@ -32,7 +32,9 @@ const props = defineProps({
 
 const emit = defineEmits(['transferir', 'resgatar']);
 
-const detalhesAbertos = ref(false);
+const detalhesAbertos = ref(
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches,
+);
 
 const possuiSaldo = computed(() => props.saldoNumero > 0);
 const linhasMovimentacoes = computed(() => props.movimentacoesRecentes.map(converterMovimentacaoAlocacaoParaLinha));

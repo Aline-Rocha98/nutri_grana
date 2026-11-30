@@ -115,6 +115,15 @@ function fecharResgateAlocacao() {
                 />
 
                 <CardAdicionarPlaceholder
+                    v-if="alocacoes.length === 0"
+                    titulo="Nova alocação"
+                    descricao="Crie um nome para usar nos seus planos financeiros"
+                    icone="savings"
+                    @click="abrirCadastroAlocacao"
+                />
+                <CardAdicionarPlaceholder
+                    v-else
+                    class="hidden lg:flex"
                     titulo="Nova alocação"
                     descricao="Crie um nome para usar nos seus planos financeiros"
                     icone="savings"

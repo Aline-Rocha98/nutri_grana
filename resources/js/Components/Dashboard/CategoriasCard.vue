@@ -34,6 +34,7 @@ function dicaLimiteCategoria(categoria) {
         titulo="Despesas por Categoria"
         subtitulo="Onde seu dinheiro está sendo concentrado este mês"
         icone="donut_large"
+        recolhivel
         :carregando="carregando"
         :vazio="!categorias.length"
         mensagem-vazio="Nenhuma despesa neste mês."

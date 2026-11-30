@@ -6,8 +6,8 @@ import ModalNotificacao from '@/Components/ModalNotificacao.vue';
 import BotaoAdicionarInline from '@/Components/Ui/BotaoAdicionarInline.vue';
 import CabecalhoSecao from '@/Components/Ui/CabecalhoSecao.vue';
 import CardAdicionarPlaceholder from '@/Components/Ui/CardAdicionarPlaceholder.vue';
-import GrupoSegmentado from '@/Components/Ui/GrupoSegmentado.vue';
 import CardMetaFinanceira from '@/Components/Ui/CardMetaFinanceira.vue';
+import MenuAcoes from '@/Components/Ui/MenuAcoes.vue';
 import FormularioModal from '@/Pages/Objetivo/FormularioModal.vue';
 import AporteModal from '@/Pages/Objetivo/AporteModal.vue';
 import { varianteSituacaoObjetivo } from '@/Helpers/badge';
@@ -71,10 +71,30 @@ function contarObjetivosDoGrupo(grupo) {
 }
 
 const opcoesFiltroSituacao = computed(() => [
-    { valor: null, rotulo: 'Todas as metas', contador: props.objetivos.length },
-    { valor: GRUPO_OBJETIVO_EM_DIA, rotulo: 'Em dia', contador: contarObjetivosDoGrupo(GRUPO_OBJETIVO_EM_DIA) },
-    { valor: GRUPO_OBJETIVO_ATRASADO, rotulo: 'Atrasadas', contador: contarObjetivosDoGrupo(GRUPO_OBJETIVO_ATRASADO) },
-    { valor: GRUPO_OBJETIVO_CONCLUIDO, rotulo: 'Concluídas', contador: contarObjetivosDoGrupo(GRUPO_OBJETIVO_CONCLUIDO) },
+    {
+        id: 'todas',
+        valor: null,
+        rotulo: `Todas as metas (${props.objetivos.length})`,
+        ativo: filtroSituacao.value === null,
+    },
+    {
+        id: GRUPO_OBJETIVO_EM_DIA,
+        valor: GRUPO_OBJETIVO_EM_DIA,
+        rotulo: `Em dia (${contarObjetivosDoGrupo(GRUPO_OBJETIVO_EM_DIA)})`,
+        ativo: filtroSituacao.value === GRUPO_OBJETIVO_EM_DIA,
+    },
+    {
+        id: GRUPO_OBJETIVO_ATRASADO,
+        valor: GRUPO_OBJETIVO_ATRASADO,
+        rotulo: `Atrasadas (${contarObjetivosDoGrupo(GRUPO_OBJETIVO_ATRASADO)})`,
+        ativo: filtroSituacao.value === GRUPO_OBJETIVO_ATRASADO,
+    },
+    {
+        id: GRUPO_OBJETIVO_CONCLUIDO,
+        valor: GRUPO_OBJETIVO_CONCLUIDO,
+        rotulo: `Concluídas (${contarObjetivosDoGrupo(GRUPO_OBJETIVO_CONCLUIDO)})`,
+        ativo: filtroSituacao.value === GRUPO_OBJETIVO_CONCLUIDO,
+    },
 ]);
 
 const objetivosFiltrados = computed(() => {
@@ -86,6 +106,12 @@ const objetivosFiltrados = computed(() => {
         (objetivo) => grupoDaSituacaoObjetivo(objetivo.situacao_ritmo) === filtroSituacao.value,
     );
 });
+
+const filtroSituacaoAtivo = computed(() => filtroSituacao.value !== null);
+
+function aplicarFiltroSituacao(opcao) {
+    filtroSituacao.value = opcao.valor ?? null;
+}
 
 function montarLinhasDeAportes(objetivo) {
     return (objetivo.aportes ?? []).map((aporte) => ({
@@ -187,17 +213,19 @@ const mensagemExclusao = computed(() => {
                 subtitulo="Acompanhe o progresso das suas metas e quanto guardar por mês."
             >
                 <template #acoes>
-                    <BotaoAdicionarInline rotulo="Novo Objetivo" @click="abrirCriar" />
+                    <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+                        <BotaoAdicionarInline rotulo="Novo Objetivo" @click="abrirCriar" />
+                        <MenuAcoes
+                            v-if="objetivos.length"
+                            icone="tune"
+                            rotulo="Filtrar objetivos"
+                            :opcoes="opcoesFiltroSituacao"
+                            :destacado="filtroSituacaoAtivo"
+                            @selecionar="aplicarFiltroSituacao"
+                        />
+                    </div>
                 </template>
             </CabecalhoSecao>
-
-            <div v-if="objetivos.length" class="border-b border-ng-line pb-4">
-                <GrupoSegmentado
-                    v-model="filtroSituacao"
-                    :opcoes="opcoesFiltroSituacao"
-                    rotulo="Filtrar objetivos por situação"
-                />
-            </div>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 <CardMetaFinanceira
@@ -232,6 +260,7 @@ const mensagemExclusao = computed(() => {
                 </CardMetaFinanceira>
 
                 <CardAdicionarPlaceholder
+                    v-if="objetivos.length === 0"
                     class="min-h-[18rem]"
                     titulo="Novo Objetivo"
                     descricao="Defina a meta e a data limite"

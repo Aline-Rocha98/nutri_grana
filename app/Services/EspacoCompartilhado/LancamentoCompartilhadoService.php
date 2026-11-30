@@ -22,14 +22,14 @@ class LancamentoCompartilhadoService
         private readonly ValidacaoCategoriaResponsavelCompartilhado $validacaoCategoriaResponsavel,
     ) {}
 
-    public function listarLancamentosDoMes(EspacoCompartilhado $espaco, int $ano, int $mes, ?string $status = null): Collection
+    public function listarLancamentosDoMes(EspacoCompartilhado $espaco, int $ano, int $mes, array $filtros = []): Collection
     {
         $idEspaco = (int) $espaco->id_espaco_compartilhado;
 
         $this->recorrenciaService->gerarOcorrenciasAteOFimDoMes($idEspaco, $ano, $mes);
 
         return $this->lancamentoCompartilhadoRepository
-            ->listarLancamentosDoMes($idEspaco, $ano, $mes, $status)
+            ->listarLancamentosDoMes($idEspaco, $ano, $mes, $filtros)
             ->each(fn (LancamentoCompartilhado $lancamento) => $lancamento->setRelation('espaco', $espaco));
     }
 

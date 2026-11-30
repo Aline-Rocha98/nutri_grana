@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import CardPainel from '@/Components/Ui/CardPainel.vue';
 import CaixaDestaqueValor from '@/Components/Ui/CaixaDestaqueValor.vue';
 import EsqueletoCarregamento from '@/Components/Ui/EsqueletoCarregamento.vue';
 import GrupoSegmentado from '@/Components/Ui/GrupoSegmentado.vue';
 import LinhaBarraRotulada from '@/Components/Ui/LinhaBarraRotulada.vue';
+import PainelInferior from '@/Components/Ui/PainelInferior.vue';
 
 const COR_RECEITA = '#1fa67e';
 const COR_DESPESA = '#f43f5e';
@@ -32,6 +33,9 @@ const props = defineProps({
 
 const emit = defineEmits(['atualizar-periodo']);
 
+const painelPeriodoAberto = ref(false);
+const periodoRascunho = ref(props.periodo);
+
 const totais = computed(() => props.dados?.totais ?? null);
 const possuiMovimentacao = computed(() => Boolean(
     totais.value && (totais.value.receitas_numero > 0 || totais.value.despesas_numero > 0),
@@ -39,6 +43,27 @@ const possuiMovimentacao = computed(() => Boolean(
 const saldoPositivo = computed(() => (totais.value?.saldo_poupado_numero ?? 0) >= 0);
 const percentualEntradas = computed(() => (totais.value?.receitas_numero > 0 ? 100 : 0));
 const rotuloEntradas = computed(() => (props.periodo === '3meses' ? 'Entradas do período' : 'Entradas do mês'));
+
+const rotuloPeriodoAtual = computed(() => {
+    const opcao = OPCOES_PERIODO.find((item) => item.valor === props.periodo);
+    return opcao?.rotulo ?? 'Período';
+});
+
+const periodoDiferenteDoPadrao = computed(() => props.periodo !== 'atual');
+
+function abrirPainelPeriodo() {
+    periodoRascunho.value = props.periodo;
+    painelPeriodoAberto.value = true;
+}
+
+function fecharPainelPeriodo() {
+    painelPeriodoAberto.value = false;
+}
+
+function aplicarPeriodoDoPainel() {
+    emit('atualizar-periodo', periodoRascunho.value);
+    fecharPainelPeriodo();
+}
 </script>
 
 <template>
@@ -46,17 +71,25 @@ const rotuloEntradas = computed(() => (props.periodo === '3meses' ? 'Entradas do
         titulo="Receitas x Despesas"
         subtitulo="Balanço do fluxo de caixa e margem poupada"
         icone="bar_chart"
+        recolhivel
         :carregando="carregando"
         :vazio="!possuiMovimentacao"
         mensagem-vazio="Sem movimentações para o período selecionado."
     >
         <template #acoes>
-            <GrupoSegmentado
-                :model-value="periodo"
-                :opcoes="OPCOES_PERIODO"
-                rotulo="Período de receitas e despesas"
-                @update:model-value="(valor) => emit('atualizar-periodo', valor)"
-            />
+            <button
+                type="button"
+                class="ng-selecionavel inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                :class="periodoDiferenteDoPadrao || painelPeriodoAberto
+                    ? 'ng-selecionavel--ativo text-ng-brand'
+                    : 'text-ng-ink-secondary hover:text-ng-ink'"
+                aria-label="Filtrar período"
+                :aria-expanded="painelPeriodoAberto"
+                @click="abrirPainelPeriodo"
+            >
+                <span class="material-symbols-outlined text-[16px]">tune</span>
+                {{ rotuloPeriodoAtual }}
+            </button>
         </template>
 
         <template #carregando>
@@ -101,4 +134,30 @@ const rotuloEntradas = computed(() => (props.periodo === '3meses' ? 'Entradas do
             />
         </div>
     </CardPainel>
+
+    <PainelInferior
+        :aberto="painelPeriodoAberto"
+        titulo="Período"
+        @fechar="fecharPainelPeriodo"
+    >
+        <div class="space-y-2">
+            <p class="text-xs font-medium text-ng-ink-muted">Período de receitas e despesas</p>
+            <GrupoSegmentado
+                v-model="periodoRascunho"
+                :opcoes="OPCOES_PERIODO"
+                rotulo="Período de receitas e despesas"
+                empilhado
+            />
+        </div>
+
+        <template #rodape>
+            <button
+                type="button"
+                class="ng-btn-primary w-full rounded-full py-3 text-sm normal-case tracking-normal"
+                @click="aplicarPeriodoDoPainel"
+            >
+                Aplicar período
+            </button>
+        </template>
+    </PainelInferior>
 </template>

@@ -1,12 +1,21 @@
 <script setup>
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
+import { useBarraLateral } from '@/Composables/useBarraLateral';
 
 const pagina = usePage();
 const menu = computed(() => pagina.props.menu);
 
-const CHAVE_STORAGE = 'barraLateralExpandida';
-const expandida = ref(localStorage.getItem(CHAVE_STORAGE) !== 'false');
+const {
+    expandida,
+    menuMobileAberto,
+    ehDesktop,
+    menuVisivelComTextos,
+    alternarExpansao,
+} = useBarraLateral();
+
+const menuOcultoNoMobile = computed(() => !ehDesktop.value && !menuMobileAberto.value);
+
 const gruposAbertos = reactive({ ...(menu.value?.gruposAbertos ?? {}) });
 const fotoSidebarComErro = ref(false);
 
@@ -31,14 +40,10 @@ const mostrarFotoSidebar = computed(
 
 const urlPerfil = computed(() => pagina.props.rotas?.usuarioPerfil ?? '#');
 
-const classeBarra = computed(() =>
+const classeBarra = computed(() => [
     expandida.value ? 'barra-lateral--expandida' : 'barra-lateral--recolhida',
-);
-
-function alternarExpansao() {
-    expandida.value = !expandida.value;
-    localStorage.setItem(CHAVE_STORAGE, expandida.value ? 'true' : 'false');
-}
+    menuMobileAberto.value ? 'barra-lateral--mobile-aberta' : 'barra-lateral--mobile-fechada',
+]);
 
 function alternarGrupo(idGrupo) {
     gruposAbertos[idGrupo] = !gruposAbertos[idGrupo];
@@ -68,12 +73,13 @@ function sair() {
     <aside
         v-if="menu"
         id="barra-lateral"
-        class="barra-lateral ng-sidebar sticky top-0 z-40 flex h-screen shrink-0 flex-col transition-all duration-300 ease-smooth"
-        :class="classeBarra"
+        class="barra-lateral ng-sidebar fixed inset-y-0 left-0 z-50 flex h-screen shrink-0 flex-col transition-all duration-300 ease-smooth lg:sticky lg:z-40"
+        :class="[classeBarra, menuOcultoNoMobile ? 'pointer-events-none' : '']"
+        :aria-hidden="menuOcultoNoMobile"
     >
         <button
             type="button"
-            class="absolute -right-3 top-5 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-ng-line-strong bg-ng-sidebar text-zinc-400 shadow-sm transition hover:border-ng-brand hover:text-ng-brand"
+            class="absolute -right-3 top-5 z-20 hidden h-6 w-6 items-center justify-center rounded-full border border-ng-line-strong bg-ng-sidebar text-zinc-400 shadow-sm transition hover:border-ng-brand hover:text-ng-brand lg:flex"
             aria-label="Alternar barra lateral"
             @click="alternarExpansao"
         >
@@ -104,7 +110,7 @@ function sair() {
                         aria-hidden="true"
                     />
                 </div>
-                <div v-show="expandida" class="barra-lateral__texto min-w-0">
+                <div v-show="menuVisivelComTextos" class="barra-lateral__texto min-w-0">
                     <p class="text-[11px] leading-tight text-zinc-500">Olá</p>
                     <p class="truncate text-sm font-semibold leading-tight text-white">{{ menu.perfil.nome }}</p>
                 </div>
@@ -124,7 +130,7 @@ function sair() {
                         {{ item.iconeMaterial }}
                     </span>
                     <span
-                        v-show="expandida"
+                        v-show="menuVisivelComTextos"
                         class="barra-lateral__texto truncate text-[13px] font-medium"
                     >
                         {{ item.rotulo }}
@@ -143,13 +149,13 @@ function sair() {
                             {{ item.iconeMaterial }}
                         </span>
                         <span
-                            v-show="expandida"
+                            v-show="menuVisivelComTextos"
                             class="barra-lateral__texto flex-1 truncate text-left text-[13px] font-medium"
                         >
                             {{ item.rotulo }}
                         </span>
                         <span
-                            v-show="expandida"
+                            v-show="menuVisivelComTextos"
                             class="material-icons barra-lateral__chevron shrink-0 text-base text-zinc-500 transition-transform"
                             :class="{ 'barra-lateral__chevron--aberto': gruposAbertos[item.id] }"
                         >
@@ -158,7 +164,7 @@ function sair() {
                     </button>
 
                     <div
-                        v-show="expandida && gruposAbertos[item.id]"
+                        v-show="menuVisivelComTextos && gruposAbertos[item.id]"
                         class="barra-lateral__submenu barra-lateral__submenu--aberto ml-5 space-y-1 border-l border-ng-line pl-3"
                     >
                         <Link
@@ -183,7 +189,7 @@ function sair() {
                 @click="sair"
             >
                 <span class="material-icons shrink-0 text-lg">logout</span>
-                <span v-show="expandida" class="barra-lateral__texto">Sair do sistema</span>
+                <span v-show="menuVisivelComTextos" class="barra-lateral__texto">Sair do sistema</span>
             </button>
         </div>
     </aside>

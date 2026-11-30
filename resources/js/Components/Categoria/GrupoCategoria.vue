@@ -46,11 +46,9 @@ function alternarExpansao() {
             :icone="categoria.icone"
             :cor="categoria.cor"
             :descricao="descricaoCategoria"
-            :padrao="categoria.padrao === 'S'"
             :arquivada="arquivada"
         >
             <template #acoes>
-                <slot name="acoes-categoria" :categoria="categoria" />
                 <BotaoIcone
                     v-if="recolhivel && possuiSubcategorias"
                     icone="expand_more"
@@ -59,6 +57,7 @@ function alternarExpansao() {
                     :aria-expanded="expandido"
                     @click="alternarExpansao"
                 />
+                <slot name="acoes-categoria" :categoria="categoria" />
             </template>
         </LinhaCategoria>
 

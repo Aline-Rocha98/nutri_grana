@@ -239,4 +239,43 @@ class LancamentoCompartilhadoTest extends TestCase
                 ->where('resumo.por_membro.1.pago', '0,30')
             );
     }
+
+    public function test_listagem_do_espaco_filtra_por_busca_e_status(): void
+    {
+        $this->criarLancamentoCompartilhado($this->espaco, $this->carolina, [
+            'descricao' => 'Aluguel apartamento',
+            'valor' => '100.00',
+            'data_vencimento' => '2026-11-10',
+        ]);
+        $this->criarLancamentoCompartilhado($this->espaco, $this->aline, [
+            'descricao' => 'Mercado da semana',
+            'valor' => '50.00',
+            'data_vencimento' => '2026-11-15',
+        ]);
+        LancamentoCompartilhado::factory()
+            ->doEspaco($this->espaco)
+            ->sobResponsabilidadeDe($this->carolina)
+            ->pago()
+            ->create([
+                'descricao' => 'Aluguel quitado',
+                'valor' => '200.00',
+                'data_vencimento' => '2026-11-05',
+            ]);
+
+        $this->autenticarComo($this->aline)
+            ->get(route('compartilhados.show', [
+                'espacoCompartilhado' => $this->espaco,
+                'ano' => 2026,
+                'mes' => 11,
+                'busca' => 'Aluguel',
+                'status' => 'pendente',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn ($pagina) => $pagina
+                ->where('filtros.busca', 'Aluguel')
+                ->where('filtros.status', 'pendente')
+                ->has('lancamentos', 1)
+                ->where('lancamentos.0.descricao', 'Aluguel apartamento')
+            );
+    }
 }
